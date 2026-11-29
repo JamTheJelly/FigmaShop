@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Decal Studio</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><i></i>Decal Studio</div>
+    <button data-act="newDialog" title="New document">New</button>
+    <button data-act="openProject" title="Open project (Ctrl+O)">Open</button>
+    <button data-act="saveProject" title="Save project (Ctrl+S)">Save</button>
+    <span class="sep"></span>
+    <button data-act="importImage" title="Import image (I)">Import image</button>
+    <button data-act="loadFont" title="Load a .ttf/.otf/.woff font file">Load font</button>
+    <span class="sep"></span>
+    <button data-act="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button data-act="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <span class="sep"></span>
+    <button data-act="toggleSnap" id="snapbtn" class="on" title="Snap to artboard and layers">Snap</button>
+    <span class="grow"></span>
+    <button data-act="zoomOut" title="Zoom out (-)">−</button>
+    <span id="zoomlbl">100%</span>
+    <button data-act="zoomIn" title="Zoom in (+)">+</button>
+    <button data-act="fit" title="Fit artboard (Shift+1)">Fit</button>
+    <span class="sep"></span>
+    <button class="primary" data-act="exportDialog" title="Export (Ctrl+E)">Export</button>
+  </header>
+  <nav id="tools"></nav>
+  <main id="workspace">
+    <svg id="stage" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="checker" patternUnits="userSpaceOnUse" width="16" height="16">
+          <rect width="16" height="16" fill="#ffffff"/><rect id="ck1" width="8" height="8" fill="#d6d6d6"/><rect id="ck2" x="8" y="8" width="8" height="8" fill="#d6d6d6"/>
+        </pattern>
+      </defs>
+      <g id="view">
+        <rect id="boardbg" fill="url(#checker)"/>
+        <g id="doc" style="isolation:isolate"></g>
+        <path id="dim" fill="rgba(22,22,24,0.72)" fill-rule="evenodd" pointer-events="none"/>
+        <rect id="boardline" fill="none" stroke="#55555c" pointer-events="none"/>
+        <g id="overlay"></g>
+      </g>
+    </svg>
+    <div id="hint"><b>Empty artboard</b><br>Pick a tool on the left and drag on the canvas<br>Drop or paste an image to import it &nbsp;·&nbsp; <kbd>?</kbd> shortcuts</div>
+    <div id="status"><span id="st-pos">0, 0</span><span id="st-doc"></span><span id="st-sel"></span><span class="msg" id="st-msg"></span></div>
+  </main>
+  <aside id="right">
+    <div id="props"></div>
+    <div id="layers">
+      <div class="lhead"><h3>Layers</h3>
+        <button data-act="dup" title="Duplicate (Ctrl+D)">Dup</button>&nbsp;
+        <button data-act="del" title="Delete (Del)">Delete</button>
+      </div>
+      <div id="llist"></div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="dlg-new">
+  <h2>New document</h2>
+  <div class="presets">
+    <button data-np="512x512">512²</button><button data-np="1024x1024">1K²</button><button data-np="2048x2048">2K²</button><button data-np="4096x4096">4K²</button>
+    <button data-np="2048x1024">2K×1K</button><button data-np="4096x2048">4K×2K</button><button data-np="1024x2048">1K×2K</button>
+  </div>
+  <label class="f"><span>Width (px)</span><input type="number" id="nw" value="2048" min="1" max="16384"></label>
+  <label class="f"><span>Height (px)</span><input type="number" id="nh" value="2048" min="1" max="16384"></label>
+  <label class="f"><span>Name</span><input type="text" id="nn" value="decal"></label>
+  <div class="note">The artboard is transparent by default, which is what you want for decals. Unsaved work in the current document will be replaced.</div>
+  <div class="actions"><button data-close>Cancel</button><button class="primary" id="nok">Create</button></div>
+</dialog>
+
+<dialog id="dlg-export">
+  <h2>Export</h2>
+  <label class="f"><span>Format</span><select id="ex-fmt"><option value="png">PNG (transparent)</option><option value="svg">SVG (vector)</option></select></label>
+  <label class="f" id="ex-size-row"><span>Long edge (px)</span><select id="ex-size"><option>512</option><option>1024</option><option selected>2048</option><option>4096</option><option>8192</option><option value="custom">Custom…</option></select></label>
+  <label class="f" id="ex-custom-row" style="display:none"><span>Custom (px)</span><input type="number" id="ex-custom" value="3000" min="16" max="16384"></label>
+  <label class="f"><span>Area</span><select id="ex-area"><option value="board">Artboard</option><option value="trim">Trim to content</option></select></label>
+  <label class="f" id="ex-pad-row"><span>Padding (doc px)</span><input type="number" id="ex-pad" value="0" min="0"></label>
+  <label class="f"><span>Layers</span><select id="ex-layers"><option value="all">All visible</option><option value="sel">Selected only</option></select></label>
+  <label class="f"><span>File name</span><input type="text" id="ex-name" value="decal"></label>
+  <div class="f" id="ex-folder-row" style="display:none"><span>Folder</span><span id="ex-folder" class="muted" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button type="button" id="ex-folder-btn">Change…</button></div>
+  <div class="note" id="ex-info"></div>
+  <div class="note" id="ex-svgnote" style="display:none">Blender's SVG importer brings in shapes and paths as curves. It skips text, images, effects, blend modes and masks, so export PNG for anything that uses those.</div>
+  <div class="actions"><button data-close>Cancel</button><button class="primary" id="ex-ok">Export</button></div>
+</dialog>
+
+<dialog id="dlg-help">
+  <h2>Shortcuts</h2>
+  <div style="columns:2;column-gap:24px;line-height:1.9">
+    <div><kbd>V</kbd> Select</div><div><kbd>H</kbd> / hold <kbd>Space</kbd> Pan</div><div><kbd>R</kbd> Rectangle</div><div><kbd>O</kbd> Ellipse</div>
+    <div><kbd>Y</kbd> Polygon</div><div><kbd>S</kbd> Star</div><div><kbd>L</kbd> Line</div><div><kbd>P</kbd> Pen (click points)</div>
+    <div><kbd>B</kbd> Brush</div><div><kbd>T</kbd> Text</div><div><kbd>I</kbd> Import image</div><div><kbd>Del</kbd> Delete</div>
+    <div><kbd>Ctrl Z</kbd> Undo</div><div><kbd>Ctrl ⇧ Z</kbd> Redo</div><div><kbd>Ctrl D</kbd> Duplicate</div><div><kbd>Ctrl C/X/V</kbd> Copy/cut/paste</div>
+    <div><kbd>Ctrl A</kbd> Select all</div><div><kbd>Ctrl ] [</kbd> Forward/back</div><div><kbd>Ctrl ⇧ ] [</kbd> Front/back</div><div><kbd>Ctrl Alt G</kbd> Clip to below</div>
+    <div><kbd>Arrows</kbd> Nudge (⇧ ×10)</div><div><kbd>Shift 1</kbd> Fit</div><div><kbd>Ctrl S</kbd> Save project</div><div><kbd>Ctrl ⇧ S</kbd> Save as</div><div><kbd>Ctrl E</kbd> Export</div><div><kbd>Ctrl ⇧ E</kbd> Export again</div>
+    <div><kbd>Ctrl G</kbd> Group</div><div><kbd>Ctrl ⇧ G</kbd> Ungroup</div><div><kbd>Ctrl</kbd>-click Pick inside group</div><div><kbd>A</kbd> Array / pattern</div>
+    <div><kbd>Enter</kbd> Edit path points</div><div>Pen: drag for curves</div><div>Mask: <kbd>X</kbd> hide/reveal</div><div><kbd>[ ]</kbd> Brush / mask size</div>
+    <div>Drag + <kbd>Shift</kbd> Constrain</div><div>Drag + <kbd>Alt</kbd> Duplicate / from center</div><div>Pen: <kbd>Enter</kbd> finish, <kbd>Esc</kbd> cancel</div><div>Wheel zoom, middle-drag pan</div>
+  </div>
+  <div class="actions"><button class="primary" data-close>Close</button></div>
+</dialog>
+
+<input type="file" id="file-image" accept="image/*,.svg" multiple hidden>
+<input type="file" id="file-project" accept=".json,.decal,application/json" hidden>
+<input type="file" id="file-font" accept=".ttf,.otf,.woff,.woff2" hidden>
+<datalist id="fontlist"></datalist>
+
+<script src="vendor/opentype.min.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

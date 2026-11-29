@@ -1,0 +1,47 @@
+{
+  "name": "decal-studio",
+  "productName": "Decal Studio",
+  "version": "1.0.0",
+  "description": "A local decal editor for Blender: vector shapes, paint effects, arrays and masks, exported as sharp transparent PNGs.",
+  "author": "Decal Studio",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/editor.test.js && node tests/desktop.test.js",
+    "test:editor": "node tests/editor.test.js",
+    "test:desktop": "node tests/desktop.test.js",
+    "build:web": "node scripts/build-standalone.js",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.decalstudio.app",
+    "productName": "Decal Studio",
+    "copyright": "Decal Studio",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["app/**", "src/**", "build/icon.png", "package.json"],
+    "extraResources": [{ "from": "blender", "to": "blender" }],
+    "fileAssociations": [
+      { "ext": "decal", "name": "Decal Studio project", "description": "Decal Studio project", "role": "Editor" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Decal Studio",
+      "artifactName": "Decal-Studio-Setup-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "playwright": "1.63.0"
+  }
+}
