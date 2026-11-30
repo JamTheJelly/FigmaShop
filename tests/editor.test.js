@@ -116,7 +116,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
     const dir = path.join(__dirname, '..', 'test-results'); fs.mkdirSync(dir, { recursive: true });
     await pg.evaluate(async ([a, b]) => { window.__dbg = [a, b]; }, [textPng, outPng]);
     for (const [i, n] of [[0, 'text'], [1, 'outlines']]) {
-      const b64 = await E(i => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), im = g.createImageData(512, 512); window.__dbg[i].forEach((v, k) => { im.data[k * 4 + 3] = v; }); g.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; }, i);
+      const b64 = await pg.evaluate(i => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), im = g.createImageData(512, 512); window.__dbg[i].forEach((v, k) => { im.data[k * 4 + 3] = v; }); g.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; }, i);
       fs.writeFileSync(path.join(dir, `outline-${n}.png`), Buffer.from(b64, 'base64'));
     }
   }
