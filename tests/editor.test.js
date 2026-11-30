@@ -113,6 +113,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
   const outlinesOk = ink > 2000 && diff / ink < 0.05;
   ok(outlinesOk, `outlines match the text (${diff} of ${ink} px differ)`);
   if (!outlinesOk) { // save both renders so a CI failure can be looked at
+    const bbox = img => { let x1 = 1e9, y1 = 1e9, x2 = -1, y2 = -1, n = 0; img.forEach((v, i) => { if (v > 128) { n++; const x = i % 512, y = i / 512 | 0; x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); } }); return { n, x1, y1, x2, y2 }; };
+    console.log('  text', JSON.stringify(bbox(textPng)), 'outlines', JSON.stringify(bbox(outPng)));
+    let rows = []; for (let y = 0; y < 512; y += 8) { let r = ''; for (let x = 0; x < 512; x += 4) { let t = 0, o = 0; for (let yy = y; yy < y + 8; yy++) for (let xx = x; xx < x + 4; xx++) { const k = yy * 512 + xx; if (textPng[k] > 128) t++; if (outPng[k] > 128) o++; } r += t && o ? (Math.abs(t - o) > 6 ? '*' : '#') : t ? 't' : o ? 'o' : '.'; } if (/[^.]/.test(r)) rows.push('  ' + r); }
+    console.log(rows.join('\n'));
     const dir = path.join(__dirname, '..', 'test-results'); fs.mkdirSync(dir, { recursive: true });
     await pg.evaluate(async ([a, b]) => { window.__dbg = [a, b]; }, [textPng, outPng]);
     for (const [i, n] of [[0, 'text'], [1, 'outlines']]) {
