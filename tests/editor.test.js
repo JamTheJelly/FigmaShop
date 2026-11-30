@@ -99,7 +99,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
   // ---------- text to outlines ----------
   if (!FONT) console.log('SKIP text to outlines: no test font found'); else {
   await E(() => { decal.doc.layers = []; decal.render(); decal.select([]); });
-  await pg.setInputFiles('#file-font', FONT); await pg.waitForTimeout(400);
+  await pg.setInputFiles('#file-font', FONT);
+  // wait until the font is registered and stored, not a fixed time (CI machines are slower)
+  await pg.waitForFunction(fam => [...document.fonts].some(f => f.family.replace(/["']/g, '') === fam && f.status === 'loaded') && document.querySelector(`#fontlist option[value="${fam}"]`), path.basename(FONT, '.ttf'), { timeout: 10000 });
+  await pg.evaluate(() => document.fonts.ready);
   await pg.evaluate(fam => { const L = decal.mkLayer('text', { text: 'Decal AV\nline two', font: fam, size: 220, x: 200, y: 300, fill: '#5f3dc4', letterSpacing: 6, align: 'center', rotation: 12, flipX: false }); decal.doc.layers.push(L); decal.render(); decal.commit(); decal.select([L.id]); }, path.basename(FONT, '.ttf'));
   await pg.waitForTimeout(300);
   const textPng = await E(async () => { const r = decal.buildExportSVG({ outW: 512, outH: 512 }); const bl = await decal.svgToPNG(r.svg, 512, 512); const c = document.createElement('canvas'); c.width = c.height = 512; const im = await createImageBitmap(bl); c.getContext('2d').drawImage(im, 0, 0); return Array.from(c.getContext('2d').getImageData(0, 0, 512, 512).data.filter((v, i) => i % 4 === 3)); });
@@ -107,7 +110,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
   ok(await E(() => decal.doc.layers[0].type === 'shape' && decal.doc.layers[0].d.length > 200), 'text converts to an outline layer');
   const outPng = await E(async () => { const r = decal.buildExportSVG({ outW: 512, outH: 512 }); const bl = await decal.svgToPNG(r.svg, 512, 512); const c = document.createElement('canvas'); c.width = c.height = 512; const im = await createImageBitmap(bl); c.getContext('2d').drawImage(im, 0, 0); return Array.from(c.getContext('2d').getImageData(0, 0, 512, 512).data.filter((v, i) => i % 4 === 3)); });
   let diff = 0, ink = 0; for (let i = 0; i < textPng.length; i++) { if (textPng[i] > 128) ink++; if ((textPng[i] > 128) !== (outPng[i] > 128)) diff++; }
-  ok(ink > 2000 && diff / ink < 0.05, `outlines match the text (${diff} of ${ink} px differ)`);
+  const outlinesOk = ink > 2000 && diff / ink < 0.05;
+  ok(outlinesOk, `outlines match the text (${diff} of ${ink} px differ)`);
+  if (!outlinesOk) { // save both renders so a CI failure can be looked at
+    const dir = path.join(__dirname, '..', 'test-results'); fs.mkdirSync(dir, { recursive: true });
+    await pg.evaluate(async ([a, b]) => { window.__dbg = [a, b]; }, [textPng, outPng]);
+    for (const [i, n] of [[0, 'text'], [1, 'outlines']]) {
+      const b64 = await E(i => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), im = g.createImageData(512, 512); window.__dbg[i].forEach((v, k) => { im.data[k * 4 + 3] = v; }); g.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; }, i);
+      fs.writeFileSync(path.join(dir, `outline-${n}.png`), Buffer.from(b64, 'base64'));
+    }
+  }
  
   const svgOut = await E(() => decal.buildExportSVG().svg);
   ok(!/<text/.test(svgOut) && /<path d="M/.test(svgOut), 'SVG export has paths and no text');

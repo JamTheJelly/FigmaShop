@@ -1340,7 +1340,9 @@ async function importImageFile(file, at) {
   toast('Imported ' + file.name);
 }
 async function registerFont(a) {
-  const ff = new FontFace(a.family, `url(${a.data})`);
+  // A font file is one face: cover every weight so the browser never fakes bold on it,
+  // which keeps text, its export and Convert to outlines the same shape.
+  const ff = new FontFace(a.family, `url(${a.data})`, { weight: '1 1000' });
   await ff.load(); document.fonts.add(ff);
   if (![...$('#fontlist').options].some(o => o.value === a.family)) $('#fontlist').insertAdjacentHTML('afterbegin', `<option value="${esc(a.family)}">`);
 }
@@ -1356,7 +1358,7 @@ async function loadFontFile(file) {
 function fontFaceCSS(layers) {
   const fams = new Set(layers.filter(L => L.type === 'text' && L.visible).map(L => L.font));
   return Object.values(assets).filter(a => a.kind === 'font' && fams.has(a.family))
-    .map(a => `@font-face{font-family:${fontCSSName(a.family)};src:url(${a.data});}`).join('');
+    .map(a => `@font-face{font-family:${fontCSSName(a.family)};font-weight:1 1000;src:url(${a.data});}`).join('');
 }
 function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'layer'; }
 function buildExportSVG({ onlySel = false, trim = false, pad = 0, outW = null, outH = null } = {}) {

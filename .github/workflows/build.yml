@@ -25,6 +25,13 @@ jobs:
         run: npm run test:editor
       - name: Desktop app tests
         run: xvfb-run -a npm run test:desktop
+      - name: Keep failure images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
 
   windows:
     needs: test
