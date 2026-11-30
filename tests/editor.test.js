@@ -105,25 +105,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
   await pg.evaluate(() => document.fonts.ready);
   await pg.evaluate(fam => { const L = decal.mkLayer('text', { text: 'Decal AV\nline two', font: fam, size: 220, x: 200, y: 300, fill: '#5f3dc4', letterSpacing: 6, align: 'center', rotation: 12, flipX: false }); decal.doc.layers.push(L); decal.render(); decal.commit(); decal.select([L.id]); }, path.basename(FONT, '.ttf'));
   await pg.waitForTimeout(300);
-  const textPng = await E(async () => { const r = decal.buildExportSVG({ outW: 512, outH: 512 }); const bl = await decal.svgToPNG(r.svg, 512, 512); const c = document.createElement('canvas'); c.width = c.height = 512; const im = await createImageBitmap(bl); c.getContext('2d').drawImage(im, 0, 0); return Array.from(c.getContext('2d').getImageData(0, 0, 512, 512).data.filter((v, i) => i % 4 === 3)); });
+  // Compare at a size where text hinting barely matters, and forgive edges that are off by one pixel
+  // (the browser grid-fits text slightly differently on different machines; the outlines are exact).
+  const renderAlpha = slot => pg.evaluate(async slot => { const S = 1024, r = decal.buildExportSVG({ outW: S, outH: S }); const bl = await decal.svgToPNG(r.svg, S, S); const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').drawImage(await createImageBitmap(bl), 0, 0); const d = c.getContext('2d').getImageData(0, 0, S, S).data, a = new Uint8Array(S * S); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 128; (window.__alpha ||= {})[slot] = a; }, slot);
+  await renderAlpha('text');
   await pg.locator('#props [data-act=outline]').click(); await pg.waitForTimeout(500);
   ok(await E(() => decal.doc.layers[0].type === 'shape' && decal.doc.layers[0].d.length > 200), 'text converts to an outline layer');
-  const outPng = await E(async () => { const r = decal.buildExportSVG({ outW: 512, outH: 512 }); const bl = await decal.svgToPNG(r.svg, 512, 512); const c = document.createElement('canvas'); c.width = c.height = 512; const im = await createImageBitmap(bl); c.getContext('2d').drawImage(im, 0, 0); return Array.from(c.getContext('2d').getImageData(0, 0, 512, 512).data.filter((v, i) => i % 4 === 3)); });
-  let diff = 0, ink = 0; for (let i = 0; i < textPng.length; i++) { if (textPng[i] > 128) ink++; if ((textPng[i] > 128) !== (outPng[i] > 128)) diff++; }
-  const outlinesOk = ink > 2000 && diff / ink < 0.05;
-  ok(outlinesOk, `outlines match the text (${diff} of ${ink} px differ)`);
-  if (!outlinesOk) { // save both renders so a CI failure can be looked at
-    const bbox = img => { let x1 = 1e9, y1 = 1e9, x2 = -1, y2 = -1, n = 0; img.forEach((v, i) => { if (v > 128) { n++; const x = i % 512, y = i / 512 | 0; x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); } }); return { n, x1, y1, x2, y2 }; };
-    console.log('  text', JSON.stringify(bbox(textPng)), 'outlines', JSON.stringify(bbox(outPng)));
-    let rows = []; for (let y = 0; y < 512; y += 8) { let r = ''; for (let x = 0; x < 512; x += 4) { let t = 0, o = 0; for (let yy = y; yy < y + 8; yy++) for (let xx = x; xx < x + 4; xx++) { const k = yy * 512 + xx; if (textPng[k] > 128) t++; if (outPng[k] > 128) o++; } r += t && o ? (Math.abs(t - o) > 6 ? '*' : '#') : t ? 't' : o ? 'o' : '.'; } if (/[^.]/.test(r)) rows.push('  ' + r); }
-    console.log(rows.join('\n'));
-    const dir = path.join(__dirname, '..', 'test-results'); fs.mkdirSync(dir, { recursive: true });
-    await pg.evaluate(async ([a, b]) => { window.__dbg = [a, b]; }, [textPng, outPng]);
-    for (const [i, n] of [[0, 'text'], [1, 'outlines']]) {
-      const b64 = await pg.evaluate(i => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), im = g.createImageData(512, 512); window.__dbg[i].forEach((v, k) => { im.data[k * 4 + 3] = v; }); g.putImageData(im, 0, 0); return c.toDataURL().split(',')[1]; }, i);
-      fs.writeFileSync(path.join(dir, `outline-${n}.png`), Buffer.from(b64, 'base64'));
-    }
-  }
+  await renderAlpha('outlines');
+  const cmp = await E(() => { const S = 1024, { text: t, outlines: o } = window.__alpha; const near = (img, i, v) => { const x = i % S, y = i / S | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < S && yy < S && img[yy * S + xx] === v) return true; } return false; }; let ink = 0, diff = 0; for (let i = 0; i < t.length; i++) { if (t[i]) ink++; if (t[i] !== o[i] && !near(o, i, t[i])) diff++; } return { ink, diff }; });
+  ok(cmp.ink > 8000 && cmp.diff / cmp.ink < 0.02, `outlines match the text (${cmp.diff} of ${cmp.ink} px differ)`);
  
   const svgOut = await E(() => decal.buildExportSVG().svg);
   ok(!/<text/.test(svgOut) && /<path d="M/.test(svgOut), 'SVG export has paths and no text');
