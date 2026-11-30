@@ -1409,7 +1409,8 @@ function updateExportInfo() {
   $('#ex-custom-row').style.display = s.fmt === 'png' && $('#ex-size').value === 'custom' ? '' : 'none';
   $('#ex-pad-row').style.display = s.trim ? '' : 'none';
   $('#ex-svgnote').style.display = s.fmt === 'svg' ? '' : 'none';
-  $('#ex-info').textContent = s.fmt === 'png' ? `Output: ${s.outW} × ${s.outH} px PNG with alpha` : `Output: SVG, ${Math.round(s.vb.w)} × ${Math.round(s.vb.h)} units`;
+  $('#ex-info').textContent = (s.fmt === 'png' ? `Output: ${s.outW} × ${s.outH} px PNG` : `Output: SVG, ${Math.round(s.vb.w)} × ${Math.round(s.vb.h)} units`)
+    + (doc.background ? `, filled with the background color ${doc.background}. Turn off Background color in the Document panel for a transparent decal.` : (s.fmt === 'png' ? ' with a transparent background' : ''));
 }
 async function doExport() {
   const s = exportSettings();
